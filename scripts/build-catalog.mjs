@@ -1,0 +1,474 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const INPUT_PATH = process.argv[2] || "C:\\Users\\Admin\\links.json";
+const OUTPUT_PATH =
+  process.argv[3] ||
+  path.resolve(process.cwd(), "data", "catalog.json");
+
+/**
+ * Top-level academic categories mirroring message_id 555 of Study_UnivDz58.
+ */
+const CATEGORY_DEFS = [
+  {
+    id: "law",
+    title: "⚖️ حقوق وعلوم سياسية",
+    subtitle: "Droit & Sciences Politiques",
+    anchorIds: [478, 481],
+  },
+  {
+    id: "lang",
+    title: "📚 آداب ولغات وترجمة",
+    subtitle: "Lettres, Langues & Traduction",
+    anchorIds: [484, 487, 490, 494, 497, 500],
+  },
+  {
+    id: "secg",
+    title: "📊 علوم إقتصادية وتجارية والتسيير",
+    subtitle: "SECG (Economie, Commerce, Gestion)",
+    anchorIds: [503, 507, 510, 513, 516],
+  },
+  {
+    id: "si",
+    title: "🕌 علوم إسلامية (SI)",
+    subtitle: "Sciences Islamiques",
+    anchorIds: [519],
+  },
+  {
+    id: "sh",
+    title: "🏛️ علوم إنسانية (SH)",
+    subtitle: "Sciences Humaines",
+    anchorIds: [522, 525, 528, 531, 534],
+  },
+  {
+    id: "ss",
+    title: "🧠 علوم إجتماعية (SS)",
+    subtitle: "Sciences Sociales",
+    anchorIds: [537, 540, 543, 546, 549],
+  },
+  {
+    id: "staps",
+    title: "🏅 نشاطات بدنية ورياضية (STAPS)",
+    subtitle: "STAPS",
+    anchorIds: [552],
+  },
+  {
+    id: "ens",
+    title: "🎓 المدارس العليا للأساتذة (ENS)",
+    subtitle: "ENS & ENSSM",
+    anchorIds: [250, 257],
+  },
+  {
+    id: "archi",
+    title: "📐 Architecture & Urbanisme",
+    subtitle: "Architecture & GTU",
+    anchorIds: [259, 262],
+  },
+  {
+    id: "mi",
+    title: "💻 Mathématiques & Informatique",
+    subtitle: "INFO & MATH",
+    anchorIds: [265, 286],
+  },
+  {
+    id: "med",
+    title: "🩺 Sciences Médicales",
+    subtitle: "Médecine, Dentaire, Pharmacie, Paramédical",
+    anchorIds: [294, 319, 324, 334],
+  },
+  {
+    id: "sm",
+    title: "⚛️ Sciences de la Matière (SM)",
+    subtitle: "SM, Chimie, Physique",
+    anchorIds: [338, 341, 345],
+  },
+  {
+    id: "snv",
+    title: "🧬 Sciences de la Nature et de la Vie (SNV)",
+    subtitle: "Biologie, Ecologie, Agro, Vétérinaire",
+    anchorIds: [351, 355, 363, 366, 369, 372, 375, 378],
+  },
+  {
+    id: "stu",
+    title: "🌍 Sciences de la Terre (STU)",
+    subtitle: "GAT, Géologie, Géophysique",
+    anchorIds: [381, 384, 387],
+  },
+  {
+    id: "st",
+    title: "⚙️ Sciences & Technologies (ST)",
+    subtitle: "Tronc Commun & Génie / Ingénierie",
+    anchorIds: [
+      390, 397, 407, 410, 414, 417, 422, 425, 428, 433, 438, 441, 444, 447,
+      450, 453, 455, 458, 462, 465, 468, 472, 475,
+    ],
+  },
+];
+
+/**
+ * Extract Google Drive resource ID and kind from any valid drive.google.com URL.
+ */
+function parseDriveUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  let url;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  if (
+    url.hostname !== "drive.google.com" &&
+    !url.hostname.endsWith(".drive.google.com")
+  ) {
+    return null;
+  }
+
+  // Pattern 1: /drive/folders/<id> or /drive/u/0/folders/<id> or /drive/mobile/folders/<id>
+  const folderMatch = url.pathname.match(/\/folders\/([A-Za-z0-9_-]+)/);
+  if (folderMatch) {
+    const id = folderMatch[1];
+    return {
+      kind: "folder",
+      driveId: id,
+      url: `https://drive.google.com/drive/folders/${id}`,
+    };
+  }
+
+  // Pattern 2: /file/d/<id>/...
+  const fileMatch = url.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/);
+  if (fileMatch) {
+    const id = fileMatch[1];
+    return {
+      kind: "file",
+      driveId: id,
+      url: `https://drive.google.com/file/d/${id}/view`,
+    };
+  }
+
+  // Pattern 3: /open?id=<id> or /uc?id=<id>
+  const idParam = url.searchParams.get("id");
+  if (idParam && /^[A-Za-z0-9_-]+$/.test(idParam)) {
+    return {
+      kind: "folder",
+      driveId: idParam,
+      url: `https://drive.google.com/drive/folders/${idParam}`,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Extract header lines that appear before the first markdown link in text_preview.
+ */
+function extractHeaderLines(textPreview) {
+  if (!textPreview) return [];
+  const lines = textPreview
+    .split("\n")
+    .map((line) => line.replace(/\*+/g, "").replace(/—+/g, "").trim())
+    .filter(Boolean);
+
+  const headers = [];
+  for (const line of lines) {
+    const bracketIdx = line.indexOf("[");
+    if (bracketIdx === -1) {
+      headers.push(line);
+    } else {
+      const before = line.slice(0, bracketIdx).trim();
+      if (before) headers.push(before);
+      break;
+    }
+  }
+  return headers;
+}
+
+function cleanLine(text) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function stripAcronymOnly(lines, specialtyHeader) {
+  if (lines.length <= 1) return lines;
+  const codeMatch = specialtyHeader.match(/\(([^)]+)\)/);
+  const code = codeMatch ? codeMatch[1].trim().toLowerCase() : null;
+  const baseName = specialtyHeader.replace(/\([^)]*\)/g, "").trim().toLowerCase();
+
+  return lines.filter((line, idx) => {
+    const lower = line.toLowerCase();
+    if (idx === 0 && lower === specialtyHeader.toLowerCase()) return false;
+    if (code && lower === code) return false;
+    if (baseName && lower === baseName) return false;
+    return true;
+  });
+}
+
+function normalizeSectionTitle(lines, specialtyHeader, fallbackTitle) {
+  let cleaned = stripAcronymOnly(lines, specialtyHeader).map(cleanLine);
+  // Fix known 100-char preview truncation on message 381 ("Lic" -> "Licence")
+  cleaned = cleaned.map((l) => (l === "Lic" ? "Licence" : l));
+
+  if (cleaned.length === 0) return fallbackTitle;
+  return cleaned.join(" — ");
+}
+
+function isContinuationMessage(textPreview) {
+  const firstNonEmpty = (textPreview || "")
+    .split("\n")
+    .map((l) => l.replace(/\*+/g, "").trim())
+    .find(Boolean);
+  return Boolean(firstNonEmpty && /^\[?\d+\]/.test(firstNonEmpty));
+}
+
+function buildCatalog() {
+  const raw = JSON.parse(fs.readFileSync(INPUT_PATH, "utf8"));
+
+  // Index message 555 maps specialty names to anchor message IDs
+  const indexMsg = raw.find((m) => m.message_id === 555) || raw.find((m) => m.message_id === 6);
+  if (!indexMsg) {
+    throw new Error("Could not find index message 555 or 6 in links.json");
+  }
+
+  const anchors = indexMsg.links
+    .map((l) => {
+      const msgId = Number.parseInt((l.url || "").split("/").pop() || "", 10);
+      return {
+        indexLabel: cleanLine(l.label || ""),
+        anchorId: msgId,
+      };
+    })
+    .filter((a) => Number.isFinite(a.anchorId))
+    .sort((a, b) => a.anchorId - b.anchorId);
+
+  const anchorMap = new Map(anchors.map((a) => [a.anchorId, a]));
+
+  // Verify every anchor belongs to exactly one category
+  const assignedAnchors = new Set();
+  for (const cat of CATEGORY_DEFS) {
+    for (const aid of cat.anchorIds) {
+      if (!anchorMap.has(aid)) {
+        throw new Error(`Category ${cat.id} references unknown anchor ${aid}`);
+      }
+      if (assignedAnchors.has(aid)) {
+        throw new Error(`Anchor ${aid} assigned to multiple categories`);
+      }
+      assignedAnchors.add(aid);
+    }
+  }
+  for (const a of anchors) {
+    if (!assignedAnchors.has(a.anchorId)) {
+      throw new Error(`Unassigned anchor ${a.anchorId} (${a.indexLabel})`);
+    }
+  }
+
+  // Collect all messages containing valid Google Drive links
+  const driveMsgs = raw
+    .map((m) => {
+      const parsedLinks = [];
+      for (const l of m.links || []) {
+        const parsed = parseDriveUrl(l.url);
+        if (parsed) {
+          parsedLinks.push({
+            rawLabel: cleanLine(l.label || ""),
+            ...parsed,
+          });
+        }
+      }
+      return {
+        messageId: m.message_id,
+        textPreview: m.text_preview || "",
+        links: parsedLinks,
+      };
+    })
+    .filter((m) => m.links.length > 0)
+    .sort((a, b) => a.messageId - b.messageId);
+
+  // Assign each Drive message to its greatest anchor <= messageId
+  const msgsByAnchor = new Map(anchors.map((a) => [a.anchorId, []]));
+  for (const m of driveMsgs) {
+    let owner = null;
+    for (const a of anchors) {
+      if (a.anchorId <= m.messageId) owner = a;
+      else break;
+    }
+    if (!owner) {
+      throw new Error(`Orphaned Drive message ${m.messageId}`);
+    }
+    msgsByAnchor.get(owner.anchorId).push(m);
+  }
+
+  const categories = [];
+  const specialties = [];
+  const sections = [];
+  const items = [];
+  const uniqueDriveIds = new Set();
+  let totalRawLinks = 0;
+
+  for (const catDef of CATEGORY_DEFS) {
+    const catIdx = categories.length;
+    const specialtyIndices = [];
+
+    for (const anchorId of catDef.anchorIds) {
+      const anchor = anchorMap.get(anchorId);
+      const msgs = msgsByAnchor.get(anchorId) || [];
+      if (msgs.length === 0) continue;
+
+      const firstHeaders = extractHeaderLines(msgs[0].textPreview);
+      const rawAnchorHeader = firstHeaders[0] || anchor.indexLabel;
+
+      // Preserve Arabic + French/English labels nicely
+      let specialtyTitle = anchor.indexLabel;
+      if (
+        anchor.indexLabel === "جذع مشترك" ||
+        anchor.indexLabel === "جميع التخصصات"
+      ) {
+        specialtyTitle = `${rawAnchorHeader} — ${anchor.indexLabel}`;
+      } else if (
+        msgs[0].messageId === anchorId &&
+        rawAnchorHeader &&
+        rawAnchorHeader.toLowerCase() !== anchor.indexLabel.toLowerCase()
+      ) {
+        // e.g. anchor "حقوق" & header "حقوق (DROIT)" or "Informatique" & "Informatique (INFO)"
+        if (rawAnchorHeader.includes(anchor.indexLabel)) {
+          specialtyTitle = rawAnchorHeader;
+        } else {
+          specialtyTitle = `${anchor.indexLabel} — ${rawAnchorHeader}`;
+        }
+      }
+
+      const specIdx = specialties.length;
+      specialtyIndices.push(specIdx);
+      const sectionIndices = [];
+
+      // Group continuation messages into the preceding section
+      const groupedMsgs = [];
+      for (const m of msgs) {
+        if (groupedMsgs.length > 0 && isContinuationMessage(m.textPreview)) {
+          groupedMsgs[groupedMsgs.length - 1].messages.push(m);
+        } else {
+          groupedMsgs.push({
+            firstMessage: m,
+            messages: [m],
+          });
+        }
+      }
+
+      for (const grp of groupedMsgs) {
+        const headers = extractHeaderLines(grp.firstMessage.textPreview);
+        const sectionTitle = normalizeSectionTitle(
+          headers,
+          rawAnchorHeader,
+          specialtyTitle
+        );
+
+        const secIdx = sections.length;
+        sectionIndices.push(secIdx);
+        const itemIndices = [];
+
+        // Flatten links and detect numbering resets (meaning implicit sub-blocks)
+        const allLinks = grp.messages.flatMap((m) =>
+          m.links.map((l) => ({ ...l, messageId: m.messageId }))
+        );
+        totalRawLinks += allLinks.length;
+
+        // Deduplicate within the same section while preserving order and reset detection
+        let part = 1;
+        let hasResets = false;
+        let prevNum = null;
+        const tempEntries = [];
+        const seenInSection = new Set();
+
+        for (const link of allLinks) {
+          if (seenInSection.has(link.driveId)) {
+            continue;
+          }
+          seenInSection.add(link.driveId);
+
+          const num = Number.parseInt(link.rawLabel, 10);
+          if (Number.isFinite(num) && prevNum !== null && num <= prevNum) {
+            hasResets = true;
+            part += 1;
+          }
+          if (Number.isFinite(num)) {
+            prevNum = num;
+          }
+
+          tempEntries.push({
+            ...link,
+            part,
+          });
+        }
+
+        for (const entry of tempEntries) {
+          const itemIdx = items.length;
+          itemIndices.push(itemIdx);
+          uniqueDriveIds.add(entry.driveId);
+
+          const label = hasResets
+            ? `Part ${entry.part} · #${entry.rawLabel || String(itemIndices.length)}`
+            : `Drive #${entry.rawLabel || String(itemIndices.length)}`;
+
+          items.push({
+            idx: itemIdx,
+            secIdx,
+            specIdx,
+            catIdx,
+            label,
+            kind: entry.kind,
+            driveId: entry.driveId,
+            url: entry.url,
+            messageId: entry.messageId,
+          });
+        }
+
+        sections.push({
+          idx: secIdx,
+          specIdx,
+          catIdx,
+          title: sectionTitle,
+          messageIds: grp.messages.map((m) => m.messageId),
+          itemIndices,
+        });
+      }
+
+      specialties.push({
+        idx: specIdx,
+        catIdx,
+        anchorId,
+        title: specialtyTitle,
+        indexLabel: anchor.indexLabel,
+        sectionIndices,
+      });
+    }
+
+    categories.push({
+      idx: catIdx,
+      id: catDef.id,
+      title: catDef.title,
+      subtitle: catDef.subtitle,
+      specialtyIndices,
+    });
+  }
+
+  const catalog = {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    source: "Study_UnivDz58 (links.json)",
+    stats: {
+      categories: categories.length,
+      specialties: specialties.length,
+      sections: sections.length,
+      items: items.length,
+      uniqueDriveIds: uniqueDriveIds.size,
+      rawDriveLinks: totalRawLinks,
+    },
+    categories,
+    specialties,
+    sections,
+    items,
+  };
+
+  fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
+  fs.writeFileSync(OUTPUT_PATH, JSON.stringify(catalog, null, 2), "utf8");
+  console.log("Generated catalog:", catalog.stats);
+}
+
+buildCatalog();

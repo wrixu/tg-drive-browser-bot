@@ -1,0 +1,21 @@
+{
+  "name": "tg-drive-browser-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serverless Telegram Bot on Vercel for browsing Google Drive folders and downloading files directly inside Telegram.",
+  "type": "module",
+  "scripts": {
+    "build:catalog": "node scripts/build-catalog.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test dist/tests/*.test.js",
+    "dev": "vercel dev"
+  },
+  "dependencies": {
+    "grammy": "^1.35.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vercel/node": "^3.2.0",
+    "typescript": "^5.7.0"
+  }
+}
