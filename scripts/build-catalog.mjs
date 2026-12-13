@@ -123,7 +123,6 @@ function parseDriveUrl(rawUrl) {
     return null;
   }
 
-  // Pattern 1: /drive/folders/<id> or /drive/u/0/folders/<id> or /drive/mobile/folders/<id>
   const folderMatch = url.pathname.match(/\/folders\/([A-Za-z0-9_-]+)/);
   if (folderMatch) {
     const id = folderMatch[1];
@@ -134,7 +133,6 @@ function parseDriveUrl(rawUrl) {
     };
   }
 
-  // Pattern 2: /file/d/<id>/...
   const fileMatch = url.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/);
   if (fileMatch) {
     const id = fileMatch[1];
@@ -145,7 +143,6 @@ function parseDriveUrl(rawUrl) {
     };
   }
 
-  // Pattern 3: /open?id=<id> or /uc?id=<id>
   const idParam = url.searchParams.get("id");
   if (idParam && /^[A-Za-z0-9_-]+$/.test(idParam)) {
     return {
@@ -190,7 +187,10 @@ function stripAcronymOnly(lines, specialtyHeader) {
   if (lines.length <= 1) return lines;
   const codeMatch = specialtyHeader.match(/\(([^)]+)\)/);
   const code = codeMatch ? codeMatch[1].trim().toLowerCase() : null;
-  const baseName = specialtyHeader.replace(/\([^)]*\)/g, "").trim().toLowerCase();
+  const baseName = specialtyHeader
+    .replace(/\([^)]*\)/g, "")
+    .trim()
+    .toLowerCase();
 
   return lines.filter((line, idx) => {
     const lower = line.toLowerCase();
@@ -201,10 +201,15 @@ function stripAcronymOnly(lines, specialtyHeader) {
   });
 }
 
-function normalizeSectionTitle(lines, specialtyHeader, fallbackTitle) {
+function normalizeSectionTitle(lines, specialtyHeader, fallbackTitle, firstMsgId) {
   let cleaned = stripAcronymOnly(lines, specialtyHeader).map(cleanLine);
   // Fix known 100-char preview truncation on message 381 ("Lic" -> "Licence")
   cleaned = cleaned.map((l) => (l === "Lic" ? "Licence" : l));
+
+  // Clarify channel typo on message 511 ("Medecine" posted inside Sciences Economiques)
+  if (firstMsgId === 511 && cleaned[0] === "Medecine") {
+    cleaned[0] = "اقتصاد (تسمية المصدر: Medecine)";
+  }
 
   if (cleaned.length === 0) return fallbackTitle;
   return cleaned.join(" — ");
@@ -218,11 +223,49 @@ function isContinuationMessage(textPreview) {
   return Boolean(firstNonEmpty && /^\[?\d+\]/.test(firstNonEmpty));
 }
 
+/**
+ * Computes LMD academic progression sort key:
+ * L1 -> L2 -> L3 -> M1 -> M2 -> Année01..06 -> Ingénieur01..05 -> Ecole01..05 -> Doctorat -> Résidanat -> Concours -> Mémoires -> Mix
+ * General sections (without "—") precede specialized sub-tracks within the same level.
+ */
+function getLmdSortRank(title, anchorId) {
+  const isSpecialized = title.includes("—") ? 1 : 0;
+
+  // Keep Pharmacy main 6-year Année01+ program ahead of LMD sub-tracks
+  if (anchorId === 324 && /\bAnnée01\b/i.test(title)) {
+    return [5, 0];
+  }
+
+  if (/\b(?:Licence01|L01|L1)\b/i.test(title)) return [10, isSpecialized];
+  if (/\b(?:Licence02|L02|L2)\b/i.test(title)) return [20, isSpecialized];
+  if (/\b(?:Licence03|L03|L3|Licence)\b/i.test(title)) return [30, isSpecialized];
+  if (/\b(?:Master01|M01|M1)\b/i.test(title)) return [40, isSpecialized];
+  if (/\b(?:Master02|M02|M2)\b/i.test(title)) return [50, isSpecialized];
+
+  const anneeMatch = title.match(/\bAnnée0?(\d+)\b/i);
+  if (anneeMatch) return [60 + Number.parseInt(anneeMatch[1], 10), isSpecialized];
+
+  const ingMatch = title.match(/\bIngénieur0?(\d+)\b/i);
+  if (ingMatch) return [70 + Number.parseInt(ingMatch[1], 10), isSpecialized];
+
+  const ecoleMatch = title.match(/\bEcole0?(\d+)\b/i);
+  if (ecoleMatch) return [80 + Number.parseInt(ecoleMatch[1], 10), isSpecialized];
+
+  if (/\bDoctorat\b/i.test(title)) return [90, isSpecialized];
+  if (/\bRésidanat\b/i.test(title)) return [95, isSpecialized];
+  if (/\bConcours\b/i.test(title)) return [100, isSpecialized];
+  if (/\bMémoires\b/i.test(title)) return [110, isSpecialized];
+  if (/\bMix\b/i.test(title)) return [120, isSpecialized];
+
+  return [85, isSpecialized];
+}
+
 function buildCatalog() {
   const raw = JSON.parse(fs.readFileSync(INPUT_PATH, "utf8"));
 
-  // Index message 555 maps specialty names to anchor message IDs
-  const indexMsg = raw.find((m) => m.message_id === 555) || raw.find((m) => m.message_id === 6);
+  const indexMsg =
+    raw.find((m) => m.message_id === 555) ||
+    raw.find((m) => m.message_id === 6);
   if (!indexMsg) {
     throw new Error("Could not find index message 555 or 6 in links.json");
   }
@@ -240,7 +283,6 @@ function buildCatalog() {
 
   const anchorMap = new Map(anchors.map((a) => [a.anchorId, a]));
 
-  // Verify every anchor belongs to exactly one category
   const assignedAnchors = new Set();
   for (const cat of CATEGORY_DEFS) {
     for (const aid of cat.anchorIds) {
@@ -259,7 +301,6 @@ function buildCatalog() {
     }
   }
 
-  // Collect all messages containing valid Google Drive links
   const driveMsgs = raw
     .map((m) => {
       const parsedLinks = [];
@@ -281,7 +322,6 @@ function buildCatalog() {
     .filter((m) => m.links.length > 0)
     .sort((a, b) => a.messageId - b.messageId);
 
-  // Assign each Drive message to its greatest anchor <= messageId
   const msgsByAnchor = new Map(anchors.map((a) => [a.anchorId, []]));
   for (const m of driveMsgs) {
     let owner = null;
@@ -314,7 +354,6 @@ function buildCatalog() {
       const firstHeaders = extractHeaderLines(msgs[0].textPreview);
       const rawAnchorHeader = firstHeaders[0] || anchor.indexLabel;
 
-      // Preserve Arabic + French/English labels nicely
       let specialtyTitle = anchor.indexLabel;
       if (
         anchor.indexLabel === "جذع مشترك" ||
@@ -326,7 +365,6 @@ function buildCatalog() {
         rawAnchorHeader &&
         rawAnchorHeader.toLowerCase() !== anchor.indexLabel.toLowerCase()
       ) {
-        // e.g. anchor "حقوق" & header "حقوق (DROIT)" or "Informatique" & "Informatique (INFO)"
         if (rawAnchorHeader.includes(anchor.indexLabel)) {
           specialtyTitle = rawAnchorHeader;
         } else {
@@ -336,7 +374,6 @@ function buildCatalog() {
 
       const specIdx = specialties.length;
       specialtyIndices.push(specIdx);
-      const sectionIndices = [];
 
       // Group continuation messages into the preceding section
       const groupedMsgs = [];
@@ -351,25 +388,21 @@ function buildCatalog() {
         }
       }
 
-      for (const grp of groupedMsgs) {
+      // Prepare sections before sorting by LMD progression
+      const preparedSections = groupedMsgs.map((grp, origOrder) => {
         const headers = extractHeaderLines(grp.firstMessage.textPreview);
-        const sectionTitle = normalizeSectionTitle(
+        const baseTitle = normalizeSectionTitle(
           headers,
           rawAnchorHeader,
-          specialtyTitle
+          specialtyTitle,
+          grp.firstMessage.messageId
         );
 
-        const secIdx = sections.length;
-        sectionIndices.push(secIdx);
-        const itemIndices = [];
-
-        // Flatten links and detect numbering resets (meaning implicit sub-blocks)
         const allLinks = grp.messages.flatMap((m) =>
           m.links.map((l) => ({ ...l, messageId: m.messageId }))
         );
         totalRawLinks += allLinks.length;
 
-        // Deduplicate within the same section while preserving order and reset detection
         let part = 1;
         let hasResets = false;
         let prevNum = null;
@@ -377,13 +410,10 @@ function buildCatalog() {
         const seenInSection = new Set();
 
         for (const link of allLinks) {
-          if (seenInSection.has(link.driveId)) {
-            continue;
-          }
-          seenInSection.add(link.driveId);
-
           const num = Number.parseInt(link.rawLabel, 10);
-          if (Number.isFinite(num) && prevNum !== null && num <= prevNum) {
+          // Only treat genuine restarts at [01] as a new subsection group
+          // (checked before deduplication so a reused [01] folder still starts the new group)
+          if (Number.isFinite(num) && prevNum !== null && num === 1 && prevNum >= 1) {
             hasResets = true;
             part += 1;
           }
@@ -391,19 +421,55 @@ function buildCatalog() {
             prevNum = num;
           }
 
+          if (seenInSection.has(link.driveId)) {
+            continue;
+          }
+          seenInSection.add(link.driveId);
+
           tempEntries.push({
             ...link,
             part,
           });
         }
 
-        for (const entry of tempEntries) {
+        const sectionTitle =
+          hasResets && /^(?:Licence01|Licence02|Année01|LMD — Licence01)$/i.test(baseTitle)
+            ? `${baseTitle}+ (${part} مجموعات)`
+            : baseTitle;
+
+        const [tier, subTier] = getLmdSortRank(baseTitle, anchorId);
+        return {
+          origOrder,
+          tier,
+          subTier,
+          sectionTitle,
+          messageIds: grp.messages.map((m) => m.messageId),
+          hasResets,
+          tempEntries,
+        };
+      });
+
+      // Sort sections strictly in LMD academic progression order
+      preparedSections.sort(
+        (a, b) =>
+          a.tier - b.tier ||
+          a.subTier - b.subTier ||
+          a.origOrder - b.origOrder
+      );
+
+      const sectionIndices = [];
+      for (const prep of preparedSections) {
+        const secIdx = sections.length;
+        sectionIndices.push(secIdx);
+        const itemIndices = [];
+
+        for (const entry of prep.tempEntries) {
           const itemIdx = items.length;
           itemIndices.push(itemIdx);
           uniqueDriveIds.add(entry.driveId);
 
-          const label = hasResets
-            ? `Part ${entry.part} · #${entry.rawLabel || String(itemIndices.length)}`
+          const label = prep.hasResets
+            ? `G${entry.part} · #${entry.rawLabel || String(itemIndices.length)}`
             : `Drive #${entry.rawLabel || String(itemIndices.length)}`;
 
           items.push({
@@ -423,8 +489,8 @@ function buildCatalog() {
           idx: secIdx,
           specIdx,
           catIdx,
-          title: sectionTitle,
-          messageIds: grp.messages.map((m) => m.messageId),
+          title: prep.sectionTitle,
+          messageIds: prep.messageIds,
           itemIndices,
         });
       }

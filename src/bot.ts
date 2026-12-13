@@ -170,7 +170,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
       const updatedTrail = breadcrumbs.map((b, idx) =>
         idx === breadcrumbs.length - 1 &&
         folderName &&
-        (b.name.startsWith("Drive #") || b.name.startsWith("Part "))
+        (b.name.startsWith("Drive #") || /^G\d+ · /.test(b.name))
           ? { ...b, name: `${b.name} (${folderName})` }
           : idx === breadcrumbs.length - 1 && folderName && b.name === "Folder"
             ? { ...b, name: folderName }
