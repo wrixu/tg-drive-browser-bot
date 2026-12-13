@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T23:30:44.775Z",
+  "generatedAt": "2026-12-13T00:16:22.140Z",
   "source": "Study_UnivDz58 (links.json)",
   "stats": {
     "categories": 15,
@@ -14,8 +14,8 @@
     {
       "idx": 0,
       "id": "law",
-      "title": "⚖️ حقوق وعلوم سياسية",
-      "subtitle": "Droit & Sciences Politiques",
+      "title": "⚖️ حقوق وعلوم سياسية · Law",
+      "subtitle": "حقوق وعلوم سياسية | Droit & Sciences Politiques",
       "specialtyIndices": [
         0,
         1
@@ -24,8 +24,8 @@
     {
       "idx": 1,
       "id": "lang",
-      "title": "📚 آداب ولغات وترجمة",
-      "subtitle": "Lettres, Langues & Traduction",
+      "title": "📚 آداب ولغات وترجمة · Languages",
+      "subtitle": "آداب ولغات وترجمة | Lettres, Langues & Traduction",
       "specialtyIndices": [
         2,
         3,
@@ -38,8 +38,8 @@
     {
       "idx": 2,
       "id": "secg",
-      "title": "📊 علوم إقتصادية وتجارية والتسيير",
-      "subtitle": "SECG (Economie, Commerce, Gestion)",
+      "title": "📊 علوم إقتصادية والتسيير · SECG",
+      "subtitle": "علوم إقتصادية وتجارية والتسيير | Economie, Commerce, Gestion",
       "specialtyIndices": [
         8,
         9,
@@ -51,8 +51,8 @@
     {
       "idx": 3,
       "id": "si",
-      "title": "🕌 علوم إسلامية (SI)",
-      "subtitle": "Sciences Islamiques",
+      "title": "🕌 علوم إسلامية · SI",
+      "subtitle": "علوم إسلامية وشريعة | Sciences Islamiques",
       "specialtyIndices": [
         13
       ]
@@ -60,8 +60,8 @@
     {
       "idx": 4,
       "id": "sh",
-      "title": "🏛️ علوم إنسانية (SH)",
-      "subtitle": "Sciences Humaines",
+      "title": "🏛️ علوم إنسانية · SH",
+      "subtitle": "علوم إنسانية | Sciences Humaines",
       "specialtyIndices": [
         14,
         15,
@@ -73,8 +73,8 @@
     {
       "idx": 5,
       "id": "ss",
-      "title": "🧠 علوم إجتماعية (SS)",
-      "subtitle": "Sciences Sociales",
+      "title": "🧠 علوم إجتماعية · SS",
+      "subtitle": "علوم إجتماعية | Sciences Sociales",
       "specialtyIndices": [
         19,
         20,
@@ -86,8 +86,8 @@
     {
       "idx": 6,
       "id": "staps",
-      "title": "🏅 نشاطات بدنية ورياضية (STAPS)",
-      "subtitle": "STAPS",
+      "title": "🏅 نشاطات بدنية ورياضية · STAPS",
+      "subtitle": "التربية البدنية والرياضية | STAPS",
       "specialtyIndices": [
         24
       ]
@@ -95,8 +95,8 @@
     {
       "idx": 7,
       "id": "ens",
-      "title": "🎓 المدارس العليا للأساتذة (ENS)",
-      "subtitle": "ENS & ENSSM",
+      "title": "🎓 المدارس العليا للأساتذة · ENS",
+      "subtitle": "المدارس العليا للأساتذة | ENS & ENSSM",
       "specialtyIndices": [
         25,
         26
@@ -105,8 +105,8 @@
     {
       "idx": 8,
       "id": "archi",
-      "title": "📐 Architecture & Urbanisme",
-      "subtitle": "Architecture & GTU",
+      "title": "📐 هندسة معمارية وعمران · Archi",
+      "subtitle": "الهندسة المعمارية وتقنيات المدينة | Architecture & GTU",
       "specialtyIndices": [
         27,
         28
@@ -115,8 +115,8 @@
     {
       "idx": 9,
       "id": "mi",
-      "title": "💻 Mathématiques & Informatique",
-      "subtitle": "INFO & MATH",
+      "title": "💻 إعلام آلي ورياضيات · MI",
+      "subtitle": "الإعلام الآلي والرياضيات | Mathématiques & Informatique",
       "specialtyIndices": [
         29,
         30
@@ -125,8 +125,8 @@
     {
       "idx": 10,
       "id": "med",
-      "title": "🩺 Sciences Médicales",
-      "subtitle": "Médecine, Dentaire, Pharmacie, Paramédical",
+      "title": "🩺 علوم طبية · Medical",
+      "subtitle": "طب، طب الأسنان، صيدلة، شبه طبي | Sciences Médicales",
       "specialtyIndices": [
         31,
         32,
@@ -137,8 +137,8 @@
     {
       "idx": 11,
       "id": "sm",
-      "title": "⚛️ Sciences de la Matière (SM)",
-      "subtitle": "SM, Chimie, Physique",
+      "title": "⚛️ علوم المادة · SM",
+      "subtitle": "كيمياء وفيزياء | Sciences de la Matière",
       "specialtyIndices": [
         35,
         36,
@@ -148,8 +148,8 @@
     {
       "idx": 12,
       "id": "snv",
-      "title": "🧬 Sciences de la Nature et de la Vie (SNV)",
-      "subtitle": "Biologie, Ecologie, Agro, Vétérinaire",
+      "title": "🧬 علوم الطبيعة والحياة · SNV",
+      "subtitle": "بيولوجيا، فلاحة، بيطرة | Sciences de la Nature et de la Vie",
       "specialtyIndices": [
         38,
         39,
@@ -164,8 +164,8 @@
     {
       "idx": 13,
       "id": "stu",
-      "title": "🌍 Sciences de la Terre (STU)",
-      "subtitle": "GAT, Géologie, Géophysique",
+      "title": "🌍 علوم الأرض والكون · STU",
+      "subtitle": "جيولوجيا، جغرافيا، جيوفيزياء | Sciences de la Terre",
       "specialtyIndices": [
         46,
         47,
@@ -175,8 +175,8 @@
     {
       "idx": 14,
       "id": "st",
-      "title": "⚙️ Sciences & Technologies (ST)",
-      "subtitle": "Tronc Commun & Génie / Ingénierie",
+      "title": "⚙️ علوم وتكنولوجيا وهندسة · ST",
+      "subtitle": "علوم وتكنولوجيا وجميع فروع الهندسة | Sciences & Technologies",
       "specialtyIndices": [
         49,
         50,

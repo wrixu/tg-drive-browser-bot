@@ -128,11 +128,11 @@ function addPaginationRow(
 ): void {
   if (totalPages <= 1) return;
   if (page > 0) {
-    kb.text("⬅️ Prev", makeCb(page - 1));
+    kb.text("⬅️ السابق · Prev", makeCb(page - 1));
   }
   kb.text(`📄 ${page + 1}/${totalPages}`, CB_NOOP);
   if (page < totalPages - 1) {
-    kb.text("Next ➡️", makeCb(page + 1));
+    kb.text("Next · التالي ➡️", makeCb(page + 1));
   }
   kb.row();
 }
@@ -154,11 +154,11 @@ export function renderMainMenu(requestedPage = 0): RenderedView {
   addPaginationRow(kb, page, totalPages, cbMenu);
 
   const text = [
-    "🎓 <b>University Google Drive Browser</b>",
+    "🎓 <b>مكتبة Google Drive الجامعية | University Drive Browser</b>",
     "",
-    `📚 <b>${catalog.stats.categories}</b> faculties · <b>${catalog.stats.specialties}</b> specialties · <b>${catalog.stats.uniqueDriveIds.toLocaleString("en-US")}</b> Drive folders`,
+    `📚 <b>${catalog.stats.categories}</b> ميدان/كلية · <b>${catalog.stats.specialties}</b> تخصص · <b>${catalog.stats.uniqueDriveIds.toLocaleString("en-US")}</b> مجلد Drive`,
     "",
-    "Select a faculty below to browse folders and download files directly in Telegram, or search with <code>/search &lt;keyword&gt;</code> (or just send any keyword).",
+    "اختر الميدان لتصفح المجلدات وتحميل الملفات مباشرة داخل تيليغرام، أو ابحث عبر <code>/search &lt;كلمة البحث&gt;</code> (أو أرسل اسم التخصص مباشرة بالعربية، الفرنسية أو الإنجليزية).",
   ].join("\n");
 
   return { text, keyboard: kb };
@@ -201,8 +201,8 @@ export function renderCategoryView(
   }
 
   addPaginationRow(kb, page, totalPages, (p) => cbCategory(catIdx, p));
-  kb.text("🔙 Back", cbMenu(Math.floor(catIdx / MENU_PAGE_SIZE))).text(
-    "🏠 Home",
+  kb.text("🔙 رجوع · Back", cbMenu(Math.floor(catIdx / MENU_PAGE_SIZE))).text(
+    "🏠 الرئيسية · Home",
     CB_HOME
   );
 
@@ -210,7 +210,7 @@ export function renderCategoryView(
     `<b>${escapeHtml(cat.title)}</b>`,
     `<i>${escapeHtml(cat.subtitle)}</i>`,
     "",
-    `Select a specialty (${specs.length} available):`,
+    `اختر التخصص | Select specialty (${specs.length}):`,
   ].join("\n");
 
   return { text, keyboard: kb };
@@ -256,12 +256,12 @@ export function renderSpecialtyView(
     cat.specialtyIndices.length === 1
       ? cbMenu(Math.floor(cat.idx / MENU_PAGE_SIZE))
       : cbCategory(cat.idx, 0);
-  kb.text("🔙 Back", backCb).text("🏠 Home", CB_HOME);
+  kb.text("🔙 رجوع · Back", backCb).text("🏠 الرئيسية · Home", CB_HOME);
 
   const text = [
     `<b>${escapeHtml(cat.title)}</b> › <b>${escapeHtml(sp.title)}</b>`,
     "",
-    `Select a level / section (${secs.length}):`,
+    `اختر المستوى أو الفرع | Select section (${secs.length}):`,
   ].join("\n");
 
   return { text, keyboard: kb };
@@ -314,13 +314,13 @@ export function renderSectionView(
     backCb = cbMenu(Math.floor(cat.idx / MENU_PAGE_SIZE));
   }
 
-  kb.text("🔙 Back", backCb).text("🏠 Home", CB_HOME);
+  kb.text("🔙 رجوع · Back", backCb).text("🏠 الرئيسية · Home", CB_HOME);
 
   const text = [
     `<b>${escapeHtml(sp.title)}</b>`,
     `📂 <b>${escapeHtml(sec.title)}</b>`,
     "",
-    `Select a Google Drive folder to browse (${entries.length} folders):`,
+    `اختر مجلد Drive للتصفح | Select a Drive folder (${entries.length}):`,
   ].join("\n");
 
   return { text, keyboard: kb };
@@ -415,8 +415,8 @@ export function renderDriveFolderView(params: {
 
   addPaginationRow(kb, page, totalPages, cbDrivePage);
 
-  kb.url("🔗 Open in Drive", getDriveWebViewUrl(current.folderId, true)).row();
-  kb.text("🔙 Back", CB_BACK).text("🏠 Home", CB_HOME);
+  kb.url("🔗 فتح في Drive · Open", getDriveWebViewUrl(current.folderId, true)).row();
+  kb.text("🔙 رجوع · Back", CB_BACK).text("🏠 الرئيسية · Home", CB_HOME);
 
   const lines = [
     `📁 <b>${escapeHtml(truncateLabel(current.name, 60))}</b>`,
@@ -427,10 +427,10 @@ export function renderDriveFolderView(params: {
   }
   lines.push("");
   if (entries.length === 0) {
-    lines.push("<i>This folder is empty.</i>");
+    lines.push("<i>هذا المجلد فارغ · This folder is empty.</i>");
   } else {
     lines.push(
-      `📊 <b>${folderCount}</b> folder(s) · <b>${fileCount}</b> file(s)`
+      `📊 <b>${folderCount}</b> مجلد (folders) · <b>${fileCount}</b> ملف (files)`
     );
   }
 
@@ -465,18 +465,18 @@ export function renderSearchResults(
   }
 
   addPaginationRow(kb, page, totalPages, cbSearchPage);
-  kb.text("🏠 Home", CB_HOME);
+  kb.text("🏠 الرئيسية · Home", CB_HOME);
 
-  const lines = [`🔍 Search: <code>${escapeHtml(query)}</code>`];
+  const lines = [`🔍 بحث | Search: <code>${escapeHtml(query)}</code>`];
   if (hits.length === 0) {
     lines.push(
       "",
-      "No matching specialties or sections found.",
-      "Try a shorter keyword in Arabic, French, or English (e.g. <code>info</code>, <code>médecine</code>, <code>حقوق</code>, <code>IA</code>, <code>chimie</code>)."
+      "لم يتم العثور على نتائج مطابقة · No matching folders found.",
+      "جرب كلمة أقصر بالعربية، الفرنسية أو الإنجليزية (مثال: <code>info</code>، <code>médecine</code>، <code>حقوق</code>، <code>IA</code>، <code>chimie</code>)."
     );
   } else {
     lines.push(
-      `Found <b>${hits.length}</b> matching folder group(s):`
+      `تم العثور على <b>${hits.length}</b> نتيجة مطابقة (${hits.length} matches):`
     );
   }
 
@@ -506,15 +506,15 @@ export function buildExternalFileKeyboard(entry: ResolvedDriveEntry): InlineKeyb
   );
 
   if (exportPdfUrl) {
-    kb.url("📄 Open in Google Drive", entry.webViewLink)
-      .url("⬇️ Export as PDF", exportPdfUrl)
+    kb.url("📄 فتح في Drive · Open", entry.webViewLink)
+      .url("⬇️ تصدير PDF · Export", exportPdfUrl)
       .row();
   } else {
     kb.url(
-      "⬇️ Direct Download",
+      "⬇️ تحميل مباشر · Download",
       getDriveDirectDownloadUrl(entry.effectiveId)
     )
-      .url("🔗 View in Drive", entry.webViewLink)
+      .url("🔗 عرض في Drive · View", entry.webViewLink)
       .row();
   }
 

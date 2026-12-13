@@ -106,29 +106,29 @@ async function editOrReply(ctx: Context, view: RenderedView): Promise<void> {
 function formatDriveErrorMessage(err: unknown, folderId?: string): string {
   const driveUrl = folderId ? getDriveWebViewUrl(folderId, true) : null;
   const linkNote = driveUrl
-    ? `\n\n🔗 You can still try opening it directly: <a href="${driveUrl}">Open in Google Drive</a>`
+    ? `\n\n🔗 يمكنك فتح المجلد مباشرة عبر الرابط | Open directly: <a href="${driveUrl}">Google Drive</a>`
     : "";
 
   if (err instanceof DriveApiError) {
     switch (err.kind) {
       case "MISSING_API_KEY":
-        return `⚠️ <b>Google Drive API key is not configured.</b>\nAsk the bot admin to set <code>GOOGLE_DRIVE_API_KEY</code> in Vercel Environment Variables.${linkNote}`;
+        return `⚠️ <b>مفتاح Google Drive API غير مضبوط.</b>\n<code>GOOGLE_DRIVE_API_KEY</code> is not configured on Vercel.${linkNote}`;
       case "BAD_API_KEY":
-        return `⚠️ <b>Invalid Google Drive API key.</b>\nVerify <code>GOOGLE_DRIVE_API_KEY</code> in Vercel settings.${linkNote}`;
+        return `⚠️ <b>مفتاح Google Drive API غير صالح.</b>\nInvalid <code>GOOGLE_DRIVE_API_KEY</code> in Vercel settings.${linkNote}`;
       case "NOT_FOUND":
-        return `❌ <b>Folder not found on Google Drive.</b>\nIt may have been deleted or moved.${linkNote}`;
+        return `❌ <b>المجلد غير موجود على Google Drive.</b>\nFolder not found (it may have been deleted or moved).${linkNote}`;
       case "FORBIDDEN":
-        return `🔒 <b>Access denied.</b>\nThis Google Drive folder is private or requires permission.${linkNote}`;
+        return `🔒 <b>لا يمكن الوصول للمجلد (خاص).</b>\nAccess denied — this Drive folder is private.${linkNote}`;
       case "RATE_LIMIT":
-        return `⏳ <b>Google Drive rate limit reached.</b>\nPlease try again in a few seconds.${linkNote}`;
+        return `⏳ <b>ضغط مؤقت على Google Drive API.</b>\nRate limit reached — please try again in a few seconds.${linkNote}`;
       case "TIMEOUT":
-        return `⌛ <b>Google Drive took too long to respond.</b>\nPlease try again.${linkNote}`;
+        return `⌛ <b>استغرق Google Drive وقتاً طويلاً للرد.</b>\nRequest timed out — please try again.${linkNote}`;
       default:
-        return `⚠️ <b>Google Drive error:</b> ${escapeHtml(err.message)}${linkNote}`;
+        return `⚠️ <b>خطأ من Google Drive:</b> ${escapeHtml(err.message)}${linkNote}`;
     }
   }
 
-  return `⚠️ <b>Unexpected error accessing Google Drive.</b>${linkNote}`;
+  return `⚠️ <b>حدث خطأ غير متوقع أثناء فتح Google Drive.</b>\nUnexpected error.${linkNote}`;
 }
 
 function workspaceTypeLabel(mimeType: string): string {
@@ -187,15 +187,15 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
     } catch (err) {
       const { InlineKeyboard } = await import("grammy");
       const kb = new InlineKeyboard()
-        .url("🔗 Open in Drive", getDriveWebViewUrl(current.folderId, true))
+        .url("🔗 فتح في Drive · Open", getDriveWebViewUrl(current.folderId, true))
         .row();
       const firstBack = breadcrumbs[0]?.backRef;
       if (breadcrumbs.length > 1) {
-        kb.text("🔙 Back", "bk");
+        kb.text("🔙 رجوع · Back", "bk");
       } else if (firstBack) {
-        kb.text("🔙 Back", firstBack);
+        kb.text("🔙 رجوع · Back", firstBack);
       }
-      kb.text("🏠 Home", CB_HOME);
+      kb.text("🏠 الرئيسية · Home", CB_HOME);
 
       await editOrReply(ctx, {
         text: formatDriveErrorMessage(err, current.folderId),
@@ -212,7 +212,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
     try {
       entry = await drive.getFileMetadata(fileId, { apiKey: driveApiKey });
     } catch (err) {
-      await safeAnswerCallback(ctx, "Could not fetch file info", true);
+      await safeAnswerCallback(ctx, "تعذر جلب معلومات الملف | File error", true);
       await ctx.reply(formatDriveErrorMessage(err, fileId), {
         parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
@@ -242,7 +242,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
       await safeAnswerCallback(ctx);
       const typeLabel = workspaceTypeLabel(entry.effectiveMimeType);
       await ctx.reply(
-        `📄 <b>${escapeHtml(entry.name)}</b>\nℹ️ Type: <i>${typeLabel}</i>\n\nGoogle Workspace files can be viewed online or exported as PDF:`,
+        `📄 <b>${escapeHtml(entry.name)}</b>\nℹ️ النوع | Type: <i>${typeLabel}</i>\n\nيمكنك عرض الملف أونلاين أو تصديره بصيغة PDF:\nOpen online or export as PDF:`,
         {
           parse_mode: "HTML",
           reply_markup: buildExternalFileKeyboard(entry),
@@ -256,7 +256,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
     if (entry.sizeBytes !== null && entry.sizeBytes >= MAX_TELEGRAM_BYTES) {
       await safeAnswerCallback(ctx);
       await ctx.reply(
-        `📦 <b>${escapeHtml(entry.name)}</b>\n📏 Size: <b>${escapeHtml(sizeLabel)}</b>\n\n⚠️ This file exceeds Telegram's 45 MB direct bot delivery limit. Use the buttons below to download directly from Google Drive:`,
+        `📦 <b>${escapeHtml(entry.name)}</b>\n📏 الحجم | Size: <b>${escapeHtml(sizeLabel)}</b>\n\n⚠️ حجم الملف يتجاوز حد تيليغرام للتحميل المباشر (45 MB). استخدم الأزرار للتحميل من Google Drive:\nExceeds Telegram's 45 MB bot limit — download directly from Drive:`,
         {
           parse_mode: "HTML",
           reply_markup: buildExternalFileKeyboard(entry),
@@ -267,9 +267,9 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
     }
 
     // Under 45 MB: download from Drive and deliver in chat
-    await safeAnswerCallback(ctx, "⏳ Downloading...");
+    await safeAnswerCallback(ctx, "⏳ جاري التحميل · Downloading...");
     const statusMsg = await ctx.reply(
-      `⏳ Downloading <b>${escapeHtml(entry.name)}</b>${escapeHtml(sizeText)}...`,
+      `⏳ جاري تحميل | Downloading <b>${escapeHtml(entry.name)}</b>${escapeHtml(sizeText)}...`,
       { parse_mode: "HTML" }
     );
 
@@ -320,16 +320,16 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
       const isTimeout = err instanceof DriveApiError && err.kind === "TIMEOUT";
 
       const reason = isTooLarge
-        ? "⚠️ This file exceeds Telegram's 45 MB direct bot limit."
+        ? "⚠️ حجم الملف يتجاوز الحد المسموح للبوت (45 MB).\nExceeds Telegram's 45 MB direct bot limit."
         : isTimeout
-          ? "⌛ Download took too long for serverless delivery."
-          : `⚠️ Direct upload failed (${escapeHtml(err instanceof Error ? err.message : "unknown error")}).`;
+          ? "⌛ استغرق التحميل وقتاً طويلاً.\nDownload timed out for serverless delivery."
+          : `⚠️ تعذر الإرسال المباشر (${escapeHtml(err instanceof Error ? err.message : "unknown error")}).`;
 
       await ctx.api
         .editMessageText(
           statusMsg.chat.id,
           statusMsg.message_id,
-          `📦 <b>${escapeHtml(entry.name)}</b>${escapeHtml(sizeText)}\n\n${reason}\nYou can download it directly from Google Drive:`,
+          `📦 <b>${escapeHtml(entry.name)}</b>${escapeHtml(sizeText)}\n\n${reason}\nيمكنك تحميله مباشرة من Google Drive | Download directly:`,
           {
             parse_mode: "HTML",
             reply_markup: buildExternalFileKeyboard(entry),
@@ -435,7 +435,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
           },
         ];
 
-        await safeAnswerCallback(ctx, "📂 Opening Drive folder...");
+        await safeAnswerCallback(ctx, "📂 جاري فتح المجلد · Opening...");
         const contextSubtitle = sp && sec ? `${sp.indexLabel} · ${sec.title}` : undefined;
         await renderFolderIntoMessage(ctx, trail, 0, contextSubtitle);
         return;
@@ -449,13 +449,13 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
           ...existingTrail,
           { folderId: parsed.folderId, name: "Folder" },
         ];
-        await safeAnswerCallback(ctx, "📂 Loading folder...");
+        await safeAnswerCallback(ctx, "📂 جاري التحميل · Loading...");
         await renderFolderIntoMessage(ctx, nextTrail, 0);
         return;
       }
 
       case "folderIndex": {
-        await safeAnswerCallback(ctx, "📂 Loading folder...");
+        await safeAnswerCallback(ctx, "📂 جاري التحميل · Loading...");
         const { breadcrumbs, entry } =
           await resolveIndexedEntryFromCurrentFolder(
             ctx,
@@ -463,7 +463,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
             parsed.indexOnPage
           );
         if (!entry) {
-          await ctx.reply("⚠️ Folder item expired. Please reopen the folder.");
+          await ctx.reply("⚠️ انتهت صلاحية القائمة، أعد فتح المجلد · Folder item expired.");
           return;
         }
         if (!entry.isFolder) {
@@ -523,7 +523,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
         if (!entry) {
           await safeAnswerCallback(
             ctx,
-            "Item expired. Please refresh the folder.",
+            "انتهت الصلاحية، أعد فتح المجلد · Refresh folder",
             true
           );
           return;
@@ -535,7 +535,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
       case "searchPage": {
         const query = extractSearchQueryFromMessage(ctx.callbackQuery?.message);
         if (!query) {
-          await safeAnswerCallback(ctx, "Search session expired.", true);
+          await safeAnswerCallback(ctx, "انتهت جلسة البحث · Search expired", true);
           return;
         }
         await safeAnswerCallback(ctx);
@@ -561,13 +561,13 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
   bot.command("help", async (ctx) => {
     await ctx.reply(
       [
-        "📖 <b>How to use this bot</b>",
+        "📖 <b>طريقة استخدام البوت | How to use this bot</b>",
         "",
-        "• /start — Browse all faculties and specialties",
-        "• <code>/search &lt;keyword&gt;</code> — Jump straight to a specialty or section (Arabic, French, or English)",
-        "• Or simply send any keyword (e.g. <code>informatique</code>, <code>IA</code>, <code>حقوق</code>, <code>médecine</code>)",
+        "• /start — تصفح جميع الكليات والتخصصات (Browse all faculties)",
+        "• <code>/search &lt;كلمة البحث&gt;</code> — البحث السريع بالعربية، الفرنسية أو الإنجليزية",
+        "• أو أرسل اسم التخصص مباشرة (مثال: <code>informatique</code>، <code>IA</code>، <code>حقوق</code>، <code>طب</code>)",
         "",
-        "📁 Inside any Google Drive folder you can open subfolders, browse pages, or tap a file to download it directly in Telegram (files ≥ 45 MB and Google Docs/Sheets/Slides provide a direct Google Drive link).",
+        "📁 داخل أي مجلد Drive يمكنك فتح المجلدات الفرعية أو الضغط على أي ملف لتحميله مباشرة داخل تيليغرام (الملفات ≥ 45 MB وملفات Google Docs/Sheets/Slides تُرسل كرابط مباشر).",
       ].join("\n"),
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } }
     );
@@ -577,7 +577,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
     const query = ctx.match.trim();
     if (!query) {
       await ctx.reply(
-        "🔍 Usage: <code>/search &lt;keyword&gt;</code>\nExample: <code>/search informatique</code> or <code>/search علم النفس</code>",
+        "🔍 طريقة البحث | Usage: <code>/search &lt;keyword&gt;</code>\nمثال | Example: <code>/search informatique</code> أو <code>/search علم النفس</code>",
         { parse_mode: "HTML" }
       );
       return;
@@ -610,7 +610,7 @@ export function createBot(token: string, options: CreateBotOptions = {}): Bot {
 
   bot.catch(async (err) => {
     console.error("Bot error:", err.error);
-    await safeAnswerCallback(err.ctx, "An error occurred. Please try again.");
+    await safeAnswerCallback(err.ctx, "حدث خطأ، حاول مجدداً · An error occurred.");
   });
 
   return bot;

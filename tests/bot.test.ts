@@ -307,7 +307,7 @@ test("folder browsing edits message in-place and Back pops breadcrumbs back to c
   await bot.handleUpdate(makeCallbackUpdate("bk", mockMsgText, entities1, 13));
   const editBack2 = calls.find((c) => c.method === "editMessageText");
   assert.ok(editBack2);
-  assert.match(String(editBack2.payload.text), /Select a Google Drive folder/);
+  assert.match(String(editBack2.payload.text), /Select a Drive folder/);
 });
 
 test("smart file delivery handles <45MB documents, photos, >=45MB links, Workspace docs, and timeouts", async () => {
@@ -351,5 +351,5 @@ test("smart file delivery handles <45MB documents, photos, >=45MB links, Workspa
     (c) => c.method === "editMessageText"
   );
   assert.ok(fallbackEdit);
-  assert.match(String(fallbackEdit.payload.text), /download it directly/i);
+  assert.match(String(fallbackEdit.payload.text), /Download directly/i);
 });
